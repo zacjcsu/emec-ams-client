@@ -713,7 +713,7 @@
     0.0 server push_user_status
     0.0 server push_machine_status
     0.0 relay on
-    0.0 lcd 'Test User' 'in use MAINT' green
+    0.0 lcd 'Test User' 'in use TEMP CARD' green
    18.0 lcd 'Card removed' 'Waiting for reinsert' yellow
    18.0 lcd 'Remove detected' 'Reinsert: 10s' yellow
    19.0 lcd 'Remove detected' 'Reinsert: 9s' yellow
@@ -727,6 +727,40 @@
    27.0 lcd 'Remove detected' 'Reinsert: 1s' yellow
    28.0 db end_session <session>
    28.0 db mark_user_used 830000009
+   28.0 db update_machine_status unknown
+   28.0 db update_machine_heartbeat unknown
+   28.0 server push_user_status
+   28.0 server push_machine_status
+   28.0 server sync_session_to_server
+   28.0 lcd 'Session' 'ended' red
+   29.0 unwatch
+   29.0 relay off
+   29.0 ended timeout session False
+=== role bypass keeps running in maintenance
+    0.0 unwatch
+    0.0 db mark_user_used 830000001
+    0.0 db insert_session <session>
+    0.0 server push_session_start
+    0.0 watch 830000001 None True
+    0.0 db update_machine_status unknown
+    0.0 db update_machine_heartbeat unknown
+    0.0 server push_user_status
+    0.0 server push_machine_status
+    0.0 relay on
+    0.0 lcd 'Test User' 'in use' green
+   18.0 lcd 'Card removed' 'Waiting for reinsert' yellow
+   18.0 lcd 'Remove detected' 'Reinsert: 10s' yellow
+   19.0 lcd 'Remove detected' 'Reinsert: 9s' yellow
+   20.0 lcd 'Remove detected' 'Reinsert: 8s' yellow
+   21.0 lcd 'Remove detected' 'Reinsert: 7s' yellow
+   22.0 lcd 'Remove detected' 'Reinsert: 6s' yellow
+   23.0 lcd 'Remove detected' 'Reinsert: 5s' yellow
+   24.0 lcd 'Remove detected' 'Reinsert: 4s' yellow
+   25.0 lcd 'Remove detected' 'Reinsert: 3s' yellow
+   26.0 lcd 'Remove detected' 'Reinsert: 2s' yellow
+   27.0 lcd 'Remove detected' 'Reinsert: 1s' yellow
+   28.0 db end_session <session>
+   28.0 db mark_user_used 830000001
    28.0 db update_machine_status unknown
    28.0 db update_machine_heartbeat unknown
    28.0 server push_user_status

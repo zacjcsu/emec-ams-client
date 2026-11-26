@@ -79,7 +79,7 @@ class Lockout:
             self._apply(); return self._state[name]
         raise AttributeError(name)
     def watch(self, csu, card=None, bypass_maintenance=False, session_id=None):
-        self.bypass_maintenance = bool(bypass_maintenance and card); ev("watch", csu, card, self.bypass_maintenance)
+        self.bypass_maintenance = bool(bypass_maintenance); ev("watch", csu, card, self.bypass_maintenance)
     def watch_cardless(self, cardless_id):
         self.bypass_maintenance = True; ev("watch_cardless", cardless_id)
     def unwatch(self): self.bypass_maintenance = False; ev("unwatch")
@@ -150,6 +150,7 @@ SCENARIOS = {
     "temp card, other card": dict(reader=[(0, TEMP), (6, JUNK)], temp=True),
     "temp card lost": dict(reader=[(0, TEMP)], lockout=[(8, "revoked_reason", "card_lost")], temp=True),
     "bypass keeps running in maintenance": dict(reader=[(0, TEMP), (15, None)], lockout=[(5, "maintenance_active", True)], temp=True, bypass=True),
+    "role bypass keeps running in maintenance": dict(reader=[(0, STUDENT), (15, None)], lockout=[(5, "maintenance_active", True)], bypass=True),
     # cardless access: reader=None means the reader is empty at the start
     "cardless, time runs out": dict(cardless=150, reader=[(0, None)]),
     "cardless, card read": dict(cardless=None, reader=[(0, None), (8, STUDENT)]),

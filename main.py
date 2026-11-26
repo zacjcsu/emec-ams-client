@@ -208,7 +208,7 @@ def main():
                 if started:
                     break
                 if lockout.maintenance_active:
-                    # Only a temp card issued to bypass maintenance on this machine can start a session.
+                    # Only a card that bypasses maintenance can start a session.
                     scan = reader.read_card_ex()
                     started, drew = flow.process_maintenance(scan) if scan else (None, False)
                     if started:

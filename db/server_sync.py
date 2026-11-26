@@ -353,6 +353,16 @@ def temp_card_verify(uid_hex, secret, conn=None):
         return None
 
 
+def maintenance_bypass(csu_id, conn=None):
+    """True if a role this person holds lets their card run a machine in maintenance. None if the server is unreachable."""
+    try:
+        return bool(_with_conn(conn, lambda c: c.execute(
+            "SELECT maintenance_bypass(%s::text) AS ok", (str(csu_id),)).fetchone()["ok"]))
+    except Exception as e:
+        logger.warning(f"[SCAN] maintenance_bypass failed: {e}")
+        return None
+
+
 def temp_card_maintenance_bypass(uid_hex, machine_id, conn=None):
     """True if this temp card may run this machine while it's in maintenance. None if the server is unreachable."""
     try:

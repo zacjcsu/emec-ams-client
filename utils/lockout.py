@@ -21,8 +21,9 @@ class LockoutMonitor:
     * Maintenance: this machine's own machine.machine_status, set from the dashboard's "Set Maintenance"
       button. While it reads 'maintenance' the relay is locked off, `maintenance_active` is set, and the
       rest of the app blocks new scans and ends a running session, the same as an emergency shutdown but
-      for one machine instead of the whole lab. A temp card issued to bypass maintenance on this machine
-      is the exception: its session runs with the lock lifted, and the lock returns when it ends.
+      for one machine instead of the whole lab. A temp card issued to bypass maintenance on this machine, and
+      someone whose role bypasses maintenance, are the exception: the session runs with the lock lifted, and the
+      lock returns when it ends.
     * Access revoked mid-session: while a user is being watched (SessionManager calls watch/unwatch),
       the server's access_decision_machine() is asked about them every ACCESS_RECHECK_SECONDS. If they
       no longer have access (lab closed, group disabled, permission revoked) `revoked_reason` is set for the
@@ -81,7 +82,7 @@ class LockoutMonitor:
             self._watched = str(csu_id)
             self._watched_card = temp_card_uid
             self._watched_session = session_id
-            self.bypass_maintenance = bool(bypass_maintenance and temp_card_uid)
+            self.bypass_maintenance = bool(bypass_maintenance)
         self.relay.set_lockout(self._relay_should_lock())
 
     def unwatch(self):

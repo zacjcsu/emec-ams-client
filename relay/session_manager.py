@@ -55,7 +55,7 @@ class SessionManager:
         self.display_name = None
         self.active_card_uid = None   # UID of the physical card that started the session
         self.active_temp = False      # True for a temporary card (recognised by UID, not by CSU ID)
-        self.active_bypass = False    # a temp card that may run this machine during maintenance
+        self.active_bypass = False    # a session that may run this machine during maintenance
         self.active_cardless = None   # id of a cardless session started from the dashboard
         if self.lockout:
             self.lockout.unwatch()
@@ -97,7 +97,7 @@ class SessionManager:
         self.display_name = display_name
         self.active_card_uid = card_uid
         self.active_temp = temp
-        self.active_bypass = bypass and temp
+        self.active_bypass = bypass
         self.active_cardless = cardless_id
         if self.lockout:
             if cardless_id:
@@ -108,7 +108,8 @@ class SessionManager:
         self._sync_machine_status(STATUS_IN_USE, csu_id)
 
         self.relay.turn_on()
-        line2 = ("Cardless" if cardless_id else "in use MAINT" if self.active_bypass
+        maint = self.active_bypass and self.lockout and self.lockout.maintenance_active
+        line2 = ("Cardless" if cardless_id else "in use MAINT" if maint
                  else "in use TEMP CARD" if temp else "in use")
         self.show(display_name[:16], line2, color="green")
 

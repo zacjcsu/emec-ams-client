@@ -9,7 +9,8 @@ Refused cards are also sent to the dashboard's scan log, once each time a card i
 import logging
 import time
 from config.constants import LCD_LINE_DELAY, LCD_MESSAGES, MACHINE_ID
-from db.server_sync import remote_access_decision, temp_card_lookup, temp_card_verify, temp_card_finish, temp_card_maintenance_bypass
+from db.server_sync import (maintenance_bypass, remote_access_decision, temp_card_lookup, temp_card_verify,
+                            temp_card_finish, temp_card_maintenance_bypass)
 from rfid.card_io import CardIO, CardLost, data_block
 from rfid.temp_writer import program_card
 from rfid.validator import validate_card
@@ -110,9 +111,10 @@ class ScanFlow:
         self.activity.set_present(None)
         logger.info(f"[SCAN] Card {uid_hex} lifted off")
 
-    def process(self, scan):
+    def process(self, scan, bypass=None):
         """Handle a card on the reader. Returns a SessionStart if the card started a session, else None
-        (having shown a message and/or reported the card to the dashboard)."""
+        (having shown a message and/or reported the card to the dashboard). `bypass` is the maintenance bypass
+        if already asked."""
         self._misses = 0
         if scan.uid_hex != self._uid:
             self._reset_arrival(scan.uid_hex)
@@ -123,7 +125,10 @@ class ScanFlow:
                                          hold_until_removed=self._hold_until_removed)
             if csu_id:
                 self.activity.set_present(None)
-                return SessionStart(csu_id, name, scan.uid_hex, False)
+                # Someone whose role bypasses maintenance keeps running if maintenance is set mid-session.
+                if bypass is None:
+                    bypass = maintenance_bypass(csu_id) is True
+                return SessionStart(csu_id, name, scan.uid_hex, False, bypass=bypass)
             self._refused(scan, scan.csu_id, name, scanned_at)
             self.activity.set_present(scan.uid_hex, blank=False)   # a student card is never blank
             return None
@@ -131,13 +136,20 @@ class ScanFlow:
         return self._not_a_student_card(scan)
 
     def process_maintenance(self, scan):
-        """While this machine is in maintenance, only a temp card issued to bypass it here can start a session.
+        """While this machine is in maintenance, only a temp card issued to bypass it here, or the CSU ID card of
+        someone whose role bypasses maintenance, can start a session. Both still need normal access.
         Any other card is only reported, so a temp card can still be written here.
         Returns (SessionStart or None, whether the LCD was changed)."""
         self._misses = 0
         if scan.uid_hex != self._uid:
             self._reset_arrival(scan.uid_hex)
         if scan.csu_id is not None:
+            if not self._denied:
+                bypass = maintenance_bypass(scan.csu_id)
+                if bypass:
+                    logger.info(f"[SCAN] {scan.csu_id} may bypass maintenance on {MACHINE_ID}")
+                    return self.process(scan, bypass=True), True
+                self._denied = bypass is False    # retry only if the server was unreachable
             self._refused(scan, scan.csu_id, "maintenance")
             self.activity.set_present(scan.uid_hex, blank=False)
             return None, False
