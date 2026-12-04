@@ -16,6 +16,7 @@ from psycopg.types.json import Jsonb
 
 from db.server_sync import get_server_connection
 from utils.haas_mdc import TABLES_LATHE
+from utils.program_files import ProgramFiles
 from utils.timeutil import utc_now
 from utils.usb_drive import RUN_PROGRAM_FILE, RUN_STATE_FILE, run_state
 
@@ -190,6 +191,8 @@ class LiveState:
         self._held = run_state(RUN_STATE_FILE) or None   # what the drive goes by, from before a restart if fresh
         self._held_program = None
         self._off_since = None
+        self._files = ProgramFiles()
+        self._file_logged = None         # the file last written to logs/machine_data.log
 
     def start(self):
         self._thread.start()
@@ -202,6 +205,10 @@ class LiveState:
         connected = self.monitor.connected
         lathe = self.monitor.tables is TABLES_LATHE
         data = snapshot(self.monitor.values, self.monitor.mtc, lathe) if connected else {}
+        busy = data.get("state") == "Running"
+        named_at = getattr(self.monitor, "values_at", {}).get("Q500")
+        self._files.update(data.get("program"), named_at, time.time(), busy,
+                           classic=not getattr(self.monitor, "mtconnect", False))
         if connected:
             for key in ("program", "parts"):
                 if key in data:
@@ -210,6 +217,13 @@ class LiveState:
                     data[key] = self._kept[key]
         else:
             self._kept = {}
+        file = self._files.file(data.get("program"), busy)
+        if file:
+            data["file"], data["file_sha256"] = file["name"], file["sha256"]
+        if connected and (file or {}).get("name", "") != self._file_logged and hasattr(self.monitor, "log"):
+            # For the dashboard's runs from this log (backend/cnc_runs.py and cnc_data.py)
+            self._file_logged = (file or {}).get("name", "")
+            self.monitor.log.info(f"File = {self._file_logged!r}" + (f"  sha256={file['sha256']}" if file else ""))
         now = utc_now()
         if data.get("state") == "Running" and data.get("rpm") == 0:
             self._still_at = self._still_at or now

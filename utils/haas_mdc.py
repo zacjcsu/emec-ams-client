@@ -406,6 +406,7 @@ class HaasMonitor:
         self.poll_seconds = float(poll_seconds)
         self.log = log or data_log()
         self.values = {}
+        self.values_at = {}          # command: when it last answered, in epoch seconds
         self.mtc = {}
         self.mode, self.mode_at = None, 0.0   # the last Q104 answer and when
         self.job = None
@@ -507,6 +508,7 @@ class HaasMonitor:
         if always or self.values.get(command) != value:
             self.log.info(f"{command} = {value!r}  raw={raw!r}" + ("  (snapshot)" if always else ""))
         self.values[command] = value
+        self.values_at[command] = time.time()
         if command == "Q104" and value:
             self.mode, self.mode_at = value, time.monotonic()
         return value

@@ -6,8 +6,11 @@ It also lists the flash drive in cnc_stick_files, and sends the bytes of its pro
 and open them. Those bytes are read only while the control is idle or off, since the machine reads the same stick.
 
 The drive's thread only queues a read. This thread reads the file at once, since a flash drive can be pulled right
-after, and sends it when the server answers. A slow or missing network never holds up the drive."""
+after, and sends it when the server answers. A slow or missing network never holds up the drive.
+
+Each read also goes in LAST_READ_FILE with its sha256, for utils/program_files.py in the app."""
 import hashlib
+import json
 import logging
 import os
 import threading
@@ -23,6 +26,7 @@ RETRY_SECONDS = 30
 UNSET = object()
 MAX_STICK_BYTES = 512 * 1024 * 1024   # sent from one flash drive. The rest are listed only
 IDLE_CHECK_SECONDS = 5
+LAST_READ_FILE = "data/drive_read"   # the machine's last read: {"name", "sha256", "at"}, at in epoch seconds
 # The dashboard's PROGRAM_TYPES and MEDIA_TYPES in backend/routes/machines.py. No extension counts too.
 PROGRAM_TYPES = {"cnc", "dnc", "eia", "fan", "fnc", "g", "gcode", "h", "iso", "min", "mpf", "nc", "ncf", "ngc", "prg",
                  "pu", "spf", "tap", "txt", "png", "jpg", "jpeg", "mp4", "mov"}
@@ -47,8 +51,9 @@ def forget(machine_id, connect=None):
 
 
 class ReadReporter:
-    def __init__(self, machine_id, connect=None, can_read=None):
+    def __init__(self, machine_id, connect=None, can_read=None, last_read_file=LAST_READ_FILE):
         self.machine_id = machine_id
+        self.last_read_file = last_read_file
         self._connect = connect
         self._can_read = can_read or (lambda: True)   # whether the stick can be read for its bytes now
         self._registered = False
@@ -99,6 +104,14 @@ class ReadReporter:
         sha = hashlib.sha256(content).hexdigest()
         self._shas[path] = (st.st_mtime_ns, st.st_size, sha)
         return [when, name, sha, None if sha in self._known else content]
+
+    def _note(self, when, name, sha):
+        try:
+            with open(self.last_read_file + ".tmp", "w") as f:
+                json.dump({"name": name, "sha256": sha, "at": when.timestamp()}, f)
+            os.replace(self.last_read_file + ".tmp", self.last_read_file)
+        except OSError as e:
+            logger.info(f"Cannot write {self.last_read_file}: {e}")
 
     def _trim(self):
         held = sum(len(p[3]) for p in self._pending if p[3])
@@ -206,7 +219,9 @@ class ReadReporter:
         while not self._stop.is_set():
             self._wake.clear()
             while self._queue:
-                item = self._load(*self._queue.popleft())
+                when, name, path = self._queue.popleft()
+                item = self._load(when, name, path)
+                self._note(when, name, item and item[2])
                 if item:
                     self._pending.append(item)
             self._trim()
