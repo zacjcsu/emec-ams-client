@@ -147,6 +147,8 @@ DB_ENV = {
     "password": os.getenv("DB_PASS"),
     "database": os.getenv("DB_NAME", "emec_access"),
     "sslmode": os.getenv("DB_SSLMODE", "prefer"),
+    # The VM's certificates. Read only in a verify mode.
+    "sslrootcert": os.getenv("DB_SSLROOTCERT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "db_root.crt")),
 }
 
 # === Dashboard control (all pull-based: the Pi talks to the database, nothing calls into the Pi) ===

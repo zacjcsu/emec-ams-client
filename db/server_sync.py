@@ -21,6 +21,14 @@ def _local():
     return closing(conn)
 
 
+def _ssl_options():
+    """sslrootcert goes in only with a verify mode, so `prefer` connects as it always has."""
+    mode = DB_ENV["sslmode"]
+    if mode.startswith("verify"):
+        return {"sslmode": mode, "sslrootcert": DB_ENV["sslrootcert"]}
+    return {"sslmode": mode}
+
+
 def get_server_connection(timeout=10):
     return psycopg.connect(
         host=DB_ENV["host"],
@@ -28,7 +36,7 @@ def get_server_connection(timeout=10):
         user=DB_ENV["user"],
         password=DB_ENV["password"],
         dbname=DB_ENV["database"],
-        sslmode=DB_ENV["sslmode"],
+        **_ssl_options(),
         connect_timeout=timeout,
         row_factory=dict_row,
     )
