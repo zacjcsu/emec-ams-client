@@ -146,7 +146,7 @@ DB_ENV = {
     "user": os.getenv("DB_USER"),
     "password": os.getenv("DB_PASS"),
     "database": os.getenv("DB_NAME", "emec_access"),
-    "sslmode": os.getenv("DB_SSLMODE", "prefer"),
+    "sslmode": os.getenv("DB_SSLMODE", "verify-full"),
     # The VM's certificates. Read only in a verify mode.
     "sslrootcert": os.getenv("DB_SSLROOTCERT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "db_root.crt")),
 }
